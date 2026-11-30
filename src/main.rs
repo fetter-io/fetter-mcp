@@ -28,6 +28,19 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 // -----------------------------------------------------------------------------
 // Bounded string deserialization
 
+/// Where `GET /` sends visitors (and crawlers, which find this host from the MCP
+/// URL shown on fetter.io): the human-readable page about this server.
+const ROOT_REDIRECT: &str = "https://fetter.io/mcp";
+
+/// `GET /`: a permanent redirect to `ROOT_REDIRECT`; only `/mcp` is the MCP endpoint.
+async fn root_redirect() -> Response {
+    Response::builder()
+        .status(axum::http::StatusCode::MOVED_PERMANENTLY)
+        .header(axum::http::header::LOCATION, ROOT_REDIRECT)
+        .body(axum::body::Body::empty())
+        .unwrap()
+}
+
 const MAX_NAME_LEN: usize = 256;
 const MAX_FILTER_LEN: usize = 32;
 const MAX_ECOSYSTEM_LEN: usize = 32;
@@ -346,29 +359,29 @@ async fn main() -> anyhow::Result<()> {
         http_config(),
     );
 
-    let router =
-        axum::Router::new()
-            .nest_service("/mcp", service)
-            .layer(axum::middleware::from_fn(
-                move |req: Request, next: Next| {
-                    let secret = tenant_secret.clone();
-                    async move {
-                        if let Some(ref expected) = secret {
-                            let header = req
-                                .headers()
-                                .get("X-Fetter-MCP-Internal")
-                                .and_then(|v| v.to_str().ok());
-                            if header != Some(expected) {
-                                return Ok(Response::builder()
-                                    .status(403)
-                                    .body(axum::body::Body::from("Forbidden"))
-                                    .unwrap());
-                            }
+    let router = axum::Router::new()
+        .route("/", axum::routing::get(root_redirect))
+        .nest_service("/mcp", service)
+        .layer(axum::middleware::from_fn(
+            move |req: Request, next: Next| {
+                let secret = tenant_secret.clone();
+                async move {
+                    if let Some(ref expected) = secret {
+                        let header = req
+                            .headers()
+                            .get("X-Fetter-MCP-Internal")
+                            .and_then(|v| v.to_str().ok());
+                        if header != Some(expected) {
+                            return Ok(Response::builder()
+                                .status(403)
+                                .body(axum::body::Body::from("Forbidden"))
+                                .unwrap());
                         }
-                        Ok::<_, std::convert::Infallible>(next.run(req).await)
                     }
-                },
-            ));
+                    Ok::<_, std::convert::Infallible>(next.run(req).await)
+                }
+            },
+        ));
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
     let listener = tokio::net::TcpListener::bind(addr).await?;

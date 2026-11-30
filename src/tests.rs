@@ -90,3 +90,13 @@ fn test_tools_listed() {
         ]
     );
 }
+
+#[tokio::test]
+async fn test_root_redirect() {
+    let r = root_redirect().await;
+    assert_eq!(r.status(), axum::http::StatusCode::MOVED_PERMANENTLY);
+    assert_eq!(
+        r.headers().get(axum::http::header::LOCATION).unwrap(),
+        "https://fetter.io/mcp"
+    );
+}
