@@ -99,17 +99,17 @@ pub struct MostRecentNotVulnerableArgs {
     /// The package name to look up. For Python, a name only (e.g., "requests"). For other ecosystems, a name (e.g., "lodash", "serde", "actions/checkout"), optionally with an "@requirement" range to search within.
     #[serde(deserialize_with = "deserialize_name")]
     pub name: String,
-    /// The package ecosystem: "python" (default), "npm", "cargo", "gha", "vscode", "go", "ruby", "php", or "swift". Call `list_ecosystems` for name formats and examples.
+    /// The package ecosystem: "python" (default), "npm", "cargo", "gha", "vscode", "go", "ruby", "php", "swift", "nuget", "pub", or "hex". Call `list_ecosystems` for name formats and examples.
     #[serde(default, deserialize_with = "deserialize_ecosystem")]
     pub ecosystem: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct IsVulnerableArgs {
-    /// The exact package name and version. For Python, use "==" (e.g., "requests==2.31.0"). For other ecosystems, use "name@version" (e.g., "lodash@4.17.15", "time@=0.1.43", "tj-actions/changed-files@v35").
+    /// The exact package name and version. For Python, use "==" (e.g., "requests==2.31.0"). For other ecosystems, use "name@version" (e.g., "lodash@4.17.15", "time@=0.1.43", "tj-actions/changed-files@v35"). A bare Cargo or NuGet version is treated as exact.
     #[serde(deserialize_with = "deserialize_name")]
     pub name: String,
-    /// The package ecosystem: "python" (default), "npm", "cargo", "gha", "vscode", "go", "ruby", "php", or "swift". Call `list_ecosystems` for name formats and examples.
+    /// The package ecosystem: "python" (default), "npm", "cargo", "gha", "vscode", "go", "ruby", "php", "swift", "nuget", "pub", or "hex". Call `list_ecosystems` for name formats and examples.
     #[serde(default, deserialize_with = "deserialize_ecosystem")]
     pub ecosystem: Option<String>,
 }
@@ -119,7 +119,7 @@ pub struct LookupArgs {
     /// The package name with an optional requirement. For Python, a PEP 508 specifier (e.g., "requests", "numpy>=2.0", "flask==3.0.0"). For other ecosystems, "name" or "name@requirement" in the ecosystem's native syntax (e.g., "lodash@>=4.17.15 <4.17.22", "serde@^1.0", "actions/checkout"). Note that when an exact version is specified, the `limit` and `retain_passing` parameters have no effect.
     #[serde(deserialize_with = "deserialize_name")]
     pub name: String,
-    /// The package ecosystem: "python" (default), "npm", "cargo", "gha", "vscode", "go", "ruby", "php", or "swift". Call `list_ecosystems` for name formats and examples.
+    /// The package ecosystem: "python" (default), "npm", "cargo", "gha", "vscode", "go", "ruby", "php", "swift", "nuget", "pub", or "hex". Call `list_ecosystems` for name formats and examples.
     #[serde(default, deserialize_with = "deserialize_ecosystem")]
     pub ecosystem: Option<String>,
     /// When the name is not an exact version, limit the number of recent versions to check.
@@ -160,7 +160,7 @@ where
 // -----------------------------------------------------------------------------
 // MCP Server
 
-const INSTRUCTIONS: &str = "Fetter MCP Server: package versions and known vulnerabilities (from OSV) for Python, npm, Cargo, GitHub Actions, VS Code extensions, Go, Ruby, PHP, and Swift. Every tool takes an optional `ecosystem` (default \"python\"); call `list_ecosystems` for the supported ecosystems and their name formats.";
+const INSTRUCTIONS: &str = "Fetter MCP Server: package versions and known vulnerabilities (from OSV) for Python, npm, Cargo, GitHub Actions, VS Code extensions, Go, Ruby, PHP, Swift, NuGet (.NET), Pub (Dart), and Hex (Elixir/Erlang). Every tool takes an optional `ecosystem` (default \"python\"); call `list_ecosystems` for the supported ecosystems and their name formats.";
 
 #[derive(Clone)]
 pub struct FetterMcpServer {

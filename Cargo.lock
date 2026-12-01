@@ -583,9 +583,9 @@ checksum = "37909eebbb50d72f9059c3b6d82c0463f2ff062c9e95845c43a6c9c0355411be"
 
 [[package]]
 name = "fetter"
-version = "5.1.0"
+version = "5.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b577329fec3e9127c79737aecba43c0b92813024688dd7aa1f1407a3012c9bf5"
+checksum = "60f5f1c925f1ee2c217a15a2bf3f18bb9c737b2d0c2a2f09f5dab7ed4d73f2fb"
 dependencies = [
  "clap",
  "crossterm",
@@ -606,7 +606,7 @@ dependencies = [
 
 [[package]]
 name = "fetter-mcp"
-version = "2.1.0"
+version = "3.0.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1486,7 +1486,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d43fb82d550b07e6f929a58d7d0935182602f48ddead875f5ee313c41c8f07fe"
 dependencies = [
  "annotate-snippets",
- "base64 0.22.1",
+ "base64 0.23.1",
  "encoding_rs_io",
  "granit-parser",
  "nohash-hasher",

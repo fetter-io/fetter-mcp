@@ -2,7 +2,7 @@
 
 Fetter provides a remote [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server at `https://mcp.fetter.io/mcp` that gives AI coding agents real-time access to package vulnerability data. Built on [fetter](https://github.com/fetter-io/fetter-rs), it queries package registries and [OSV](https://osv.dev) to surface known CVEs, CVSS scores, and safe versions so your agent can make informed dependency decisions as it writes code.
 
-**Supported ecosystems:** Python (PyPI), npm, Cargo (crates.io), GitHub Actions, VS Code extensions (Open VSX), Go, Ruby (RubyGems), PHP (Packagist), and Swift. Python is the default.
+**Supported ecosystems:** Python (PyPI), npm, Cargo (crates.io), GitHub Actions, VS Code extensions (Open VSX), Go, Ruby (RubyGems), PHP (Packagist), Swift, NuGet (.NET), Pub (Dart), and Hex (Elixir/Erlang). Python is the default.
 
 **Tools:**
 - `most_recent_not_vulnerable`: find the latest release of a package that is free of known vulnerabilities
@@ -46,6 +46,7 @@ Once installed, the Fetter MCP tools are available to your AI agent during codin
 - "What is the most recent version of lodash with no CVEs?"
 - "Before pinning cryptography, check whether 42.0.5 is vulnerable"
 - "Is `actions/download-artifact@v4.1.2` safe to use in this workflow?"
+- "Is Newtonsoft.Json 12.0.1 vulnerable?"
 
 The agent selects the appropriate tool based on context:
 - Adding a new package: `most_recent_not_vulnerable` to find a safe version
@@ -55,7 +56,7 @@ The agent selects the appropriate tool based on context:
 
 ## Ecosystems and Package Names
 
-Every lookup tool takes an optional `ecosystem` parameter. When it is omitted, the ecosystem is `python`. Ecosystems can be named by their fetter name (`python`, `npm`, `cargo`, `gha`, `vscode`, `go`, `ruby`, `php`, `swift`) or by their OSV name (e.g. `PyPI`, `crates.io`, `RubyGems`), case-insensitively.
+Every lookup tool takes an optional `ecosystem` parameter. When it is omitted, the ecosystem is `python`. Ecosystems can be named by their fetter name (`python`, `npm`, `cargo`, `gha`, `vscode`, `go`, `ruby`, `php`, `swift`, `nuget`, `pub`, `hex`) or by their OSV name (e.g. `PyPI`, `crates.io`, `RubyGems`, `NuGet`), case-insensitively.
 
 Python packages use [PEP 508](https://peps.python.org/pep-0508/) specifiers (`requests==2.31.0`, `numpy>=2.0`). Packages of other ecosystems use `name@requirement`, with the requirement in that ecosystem's native syntax:
 
@@ -70,6 +71,9 @@ Python packages use [PEP 508](https://peps.python.org/pep-0508/) specifiers (`re
 | `ruby` | `nokogiri@1.13.8` | `nokogiri@~> 1.16.0` |
 | `php` | `guzzlehttp/guzzle@7.4.0` | `guzzlehttp/guzzle@~7.4.0` |
 | `swift` | `github.com/sparkle-project/Sparkle@2.8.1` | `github.com/sparkle-project/Sparkle@>=2.6.0 <2.9.0` |
+| `nuget` | `Newtonsoft.Json@[12.0.1]` | `Newtonsoft.Json@[12.0.1,13.0.1)` |
+| `pub` | `http@0.13.0` | `http@^0.13.0` |
+| `hex` | `plug@1.3.0` | `plug@~> 1.3.0` |
 
 Every result includes the `ecosystem` it was looked up in. Each vulnerability carries its ID, summary, maximum CVSS score, severity (`Low`, `Medium`, `High`, `Critical`), and an OSV URL. Results are returned as `structuredContent`, with the same JSON also serialized as a text `content` block for clients that do not read structured content.
 
@@ -136,7 +140,7 @@ Find the most recent version of a package that has no known vulnerabilities. Pro
 
 ## `is_vulnerable`
 
-Check if a specific package version has known vulnerabilities. Requires an exact version: `name==version` for Python, `name@version` for other ecosystems. (For Cargo, a bare version is treated as exact, so `time@0.1.43` and `time@=0.1.43` are equivalent here.)
+Check if a specific package version has known vulnerabilities. Requires an exact version: `name==version` for Python, `name@version` for other ecosystems. (For Cargo and NuGet, a bare version is treated as exact, so `time@0.1.43` and `time@=0.1.43` are equivalent here, as are `Newtonsoft.Json@12.0.1` and `Newtonsoft.Json@[12.0.1]`.)
 
 **Parameters**
 - `name`: the exact package version, e.g. `"requests==2.31.0"` or `"time@=0.1.43"`

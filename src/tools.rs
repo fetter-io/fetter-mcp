@@ -126,6 +126,24 @@ fn ecosystem_info(eco: Ecosystem) -> Option<EcosystemInfo> {
             "github.com/sparkle-project/Sparkle@2.8.1",
             "github.com/sparkle-project/Sparkle@>=2.6.0 <2.9.0",
         ),
+        Ecosystem::NuGet => (
+            "nuget.org (flat container)",
+            "Id@requirement in NuGet interval notation; a bare version is a minimum, so use [v] for an exact version; ids are case-insensitive",
+            "Newtonsoft.Json@[12.0.1]",
+            "Newtonsoft.Json@[12.0.1,13.0.1)",
+        ),
+        Ecosystem::Pub => (
+            "pub.dev",
+            "name@requirement with pub version constraints (^, comparisons, any)",
+            "http@0.13.0",
+            "http@^0.13.0",
+        ),
+        Ecosystem::Hex => (
+            "Hex (hex.pm)",
+            "name@requirement with Elixir Version requirements (~>, ==, >=, and, or); names are case-sensitive",
+            "plug@1.3.0",
+            "plug@~> 1.3.0",
+        ),
         // No OSV data: not offered by this server
         Ecosystem::PreCommit | Ecosystem::Chromium | Ecosystem::Firefox => return None,
     };
@@ -301,9 +319,11 @@ pub fn is_vulnerable_impl(
             let Some(version) = req else {
                 return Err(exact_err());
             };
-            // A bare Cargo version is a caret range; make it exact
+            // A bare Cargo version is a caret range, and a bare NuGet version a minimum; make them exact
             if eco == Ecosystem::Cargo && !version.starts_with('=') {
                 format!("{pkg}@={version}")
+            } else if eco == Ecosystem::NuGet && !version.starts_with('[') {
+                format!("{pkg}@[{version}]")
             } else {
                 format!("{pkg}@{version}")
             }
@@ -384,6 +404,12 @@ mod tests {
             parse_ecosystem(Some("GitHub Actions")).unwrap(),
             Ecosystem::Gha
         );
+        assert_eq!(parse_ecosystem(Some("nuget")).unwrap(), Ecosystem::NuGet);
+        assert_eq!(parse_ecosystem(Some("NuGet")).unwrap(), Ecosystem::NuGet);
+        assert_eq!(parse_ecosystem(Some("pub")).unwrap(), Ecosystem::Pub);
+        assert_eq!(parse_ecosystem(Some("Pub")).unwrap(), Ecosystem::Pub);
+        assert_eq!(parse_ecosystem(Some("hex")).unwrap(), Ecosystem::Hex);
+        assert_eq!(parse_ecosystem(Some("Hex")).unwrap(), Ecosystem::Hex);
     }
 
     #[test]
@@ -405,7 +431,7 @@ mod tests {
             .map(|e| e.cli_name())
             .collect();
         assert_eq!(names, expected);
-        assert_eq!(names.len(), 9);
+        assert_eq!(names.len(), 12);
         // every listed ecosystem parses
         for n in names {
             assert!(parse_ecosystem(Some(n)).is_ok());
@@ -566,5 +592,64 @@ mod tests {
         let safe = most_recent_not_vulnerable_impl(client, Ecosystem::Npm, "leftpad").unwrap();
         assert_eq!(safe.ecosystem, "npm");
         assert_eq!(safe.version, "2.0.0");
+    }
+
+    // -------------------------------------------------------------------------
+    // nuget, pub, hex
+
+    #[test]
+    fn test_is_vulnerable_nuget_bare_version_is_exact() {
+        let nuget_json = r#"{"versions":["11.0.2","12.0.1","12.0.3","13.0.1"]}"#;
+        let osv_batch_json =
+            r#"{"results":[{"vulns":[{"id":"GHSA-nuget-1","modified":"2024-01-01T00:00:00Z"}]}]}"#;
+        let osv_vuln_json = r#"{"id":"GHSA-nuget-1","summary":"nuget vuln","references":[]}"#;
+        for name in ["Fetter.MockPkg@12.0.1", "Fetter.MockPkg@[12.0.1]"] {
+            let client = make_mock_client(
+                ("https://api.nuget.org", nuget_json),
+                osv_batch_json,
+                osv_vuln_json,
+            );
+            let check = is_vulnerable_impl(client, Ecosystem::NuGet, name).unwrap();
+            assert_eq!(check.ecosystem, "nuget");
+            assert_eq!(check.package, "Fetter.MockPkg");
+            assert_eq!(check.version, "12.0.1");
+            assert!(check.vulnerable);
+        }
+    }
+
+    #[test]
+    fn test_lookup_pub_caret_range() {
+        let pub_json = r#"{"name":"mockpubpkg","versions":[{"version":"0.12.0"},{"version":"0.13.0"},{"version":"0.13.6"},{"version":"1.2.0"}]}"#;
+        let osv_batch_json = r#"{"results":[{"vulns":null},{"vulns":null}]}"#;
+        let client = make_mock_client(("https://pub.dev", pub_json), osv_batch_json, "{}");
+        let summary = lookup_impl(
+            client,
+            Ecosystem::Pub,
+            "mockpubpkg@^0.13.0",
+            None,
+            CvssFilter::All,
+            true,
+        )
+        .unwrap();
+        assert_eq!(summary.ecosystem, "pub");
+        assert_eq!(summary.package, "mockpubpkg");
+        let mut versions: Vec<_> = summary
+            .versions
+            .iter()
+            .map(|v| v.version.as_str())
+            .collect();
+        versions.sort();
+        assert_eq!(versions, vec!["0.13.0", "0.13.6"]);
+    }
+
+    #[test]
+    fn test_most_recent_not_vulnerable_hex() {
+        let hex_json = r#"{"releases":[{"version":"1.14.0","url":"x"},{"version":"1.3.0","url":"y"}],"retirements":{}}"#;
+        let osv_batch_json = r#"{"results":[{"vulns":null}]}"#;
+        let client = make_mock_client(("https://hex.pm", hex_json), osv_batch_json, "{}");
+        let safe = most_recent_not_vulnerable_impl(client, Ecosystem::Hex, "mockhexpkg").unwrap();
+        assert_eq!(safe.ecosystem, "hex");
+        assert_eq!(safe.package, "mockhexpkg");
+        assert_eq!(safe.version, "1.14.0");
     }
 }
